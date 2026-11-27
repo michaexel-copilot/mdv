@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/thgossler/mdv/internal/core"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // Default window and panel dimensions, applied when no persisted state exists
@@ -121,6 +122,22 @@ func LoadLayoutState() LayoutState {
 	}
 	st.sanitizeGeometry()
 	return st
+}
+
+// titleBarVisible reports whether enough of a window's title bar, for a window
+// at x/y with width w, lies inside one of the given screen work areas for the
+// user to grab and move it. With no screen information it assumes yes.
+func titleBarVisible(x, y, w int, workAreas []application.Rect) bool {
+	if len(workAreas) == 0 {
+		return true
+	}
+	bar := application.Rect{X: x, Y: y, Width: w, Height: 30}
+	for _, area := range workAreas {
+		if in := bar.Intersect(area); in.Width >= 100 && in.Height >= 20 {
+			return true
+		}
+	}
+	return false
 }
 
 // sanitizeGeometry drops a persisted window position/size that no visible

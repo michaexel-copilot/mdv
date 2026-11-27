@@ -8,6 +8,7 @@ import (
 	"embed"
 	"log"
 	"os"
+	"runtime"
 	"strings"
 
 	"github.com/thgossler/mdv/internal/control"
@@ -193,6 +194,13 @@ func runGUI() error {
 		opts.Height = st.Height
 		opts.X = st.X
 		opts.Y = st.Y
+		// Wails centres new windows unless InitialPosition is WindowXY. On
+		// Windows, X/Y then use the same absolute coordinates that
+		// win.Position() reports when saving. Other platforms keep centring,
+		// as their setters interpret X/Y differently.
+		if runtime.GOOS == "windows" {
+			opts.InitialPosition = application.WindowXY
+		}
 	}
 	win := app.Window.NewWithOptions(opts)
 	bridge.window = win
@@ -212,6 +220,17 @@ func runGUI() error {
 	// Restore the maximized state and persist subsequent geometry changes. The
 	// store debounces writes so a drag or resize burst becomes one file write.
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		// A restored position can be off-screen when a monitor was removed or
+		// the display layout changed since the last run; centre the window then.
+		if opts.InitialPosition == application.WindowXY {
+			var areas []application.Rect
+			for _, sc := range app.Screen.GetAll() {
+				areas = append(areas, sc.WorkArea)
+			}
+			if !titleBarVisible(opts.X, opts.Y, opts.Width, areas) {
+				win.Center()
+			}
+		}
 		if st.Valid && st.Maximized {
 			win.Maximise()
 		}

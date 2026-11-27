@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 func TestPlausibleGeometry(t *testing.T) {
@@ -66,5 +68,28 @@ func TestLoadLayoutStateDropsMinimizedGeometry(t *testing.T) {
 	}
 	if st.SidebarWidth != 300 || len(st.Recent) != 1 {
 		t.Errorf("other settings must be kept: %+v", st)
+	}
+}
+
+func TestTitleBarVisible(t *testing.T) {
+	primary := application.Rect{X: 0, Y: 0, Width: 1440, Height: 852}
+	left := application.Rect{X: -1920, Y: 0, Width: 1920, Height: 1040}
+	cases := []struct {
+		name    string
+		x, y, w int
+		areas   []application.Rect
+		want    bool
+	}{
+		{"on primary", 120, 60, 1200, []application.Rect{primary}, true},
+		{"on removed left monitor", -1500, 100, 1100, []application.Rect{primary}, false},
+		{"on present left monitor", -1500, 100, 1100, []application.Rect{primary, left}, true},
+		{"mostly off the right edge", 1400, 100, 1100, []application.Rect{primary}, false},
+		{"title bar above the screen", 100, -200, 1100, []application.Rect{primary}, false},
+		{"no screen information", -5000, -5000, 1100, nil, true},
+	}
+	for _, c := range cases {
+		if got := titleBarVisible(c.x, c.y, c.w, c.areas); got != c.want {
+			t.Errorf("%s: titleBarVisible = %v, want %v", c.name, got, c.want)
+		}
 	}
 }
